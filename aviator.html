@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AVIATOR MOBILE DEMO</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            color: white;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .game-container {
+            max-width: 100%;
+            margin: 0 auto;
+            text-align: center;
+        }
+        
+        .header {
+            margin-bottom: 20px;
+        }
+        
+        .multiplier-display {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #00ff00;
+            margin: 20px 0;
+            text-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
+        }
+        
+        .plane-container {
+            height: 200px;
+            position: relative;
+            margin: 30px 0;
+        }
+        
+        .plane {
+            font-size: 3rem;
+            position: absolute;
+            left: 50%;
+            bottom: 0;
+            transform: translateX(-50%);
+            transition: bottom 0.1s linear;
+        }
+        
+        .flight-path {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 2px;
+            height: 100%;
+            background: linear-gradient(to top, transparent, #00ff00);
+        }
+        
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin: 30px 0;
+        }
+        
+        .bet-controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        button {
+            padding: 15px 25px;
+            font-size: 1.1rem;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .bet-btn {
+            background: #4CAF50;
+            color: white;
+            flex: 1;
+            max-width: 120px;
+        }
+        
+        .cashout-btn {
+            background: #ff9800;
+            color: white;
+        }
+        
+        .reset-btn {
+            background: #f44336;
+            color: white;
+        }
+        
+        .balance {
+            font-size: 1.3rem;
+            margin: 20px 0;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        
+        .result {
+            font-size: 1.1rem;
+            margin: 15px 0;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            min-height: 60px;
+        }
+        
+        .bet-amount {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        
+        .bet-input {
+            padding: 10px;
+            font-size: 1.1rem;
+            border: none;
+            border-radius: 5px;
+            text-align: center;
+            width: 100px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <h1>✈️ AVIATOR DEMO</h1>
+            <p>Mobile Version - For Practice Only</p>
+        </div>
+        
+        <div class="multiplier-display" id="multiplier">1.00x</div>
+        
+        <div class="plane-container">
+            <div class="flight-path"></div>
+            <div class="plane" id="plane">✈️</div>
+        </div>
+        
+        <div class="bet-amount">
+            <input type="number" class="bet-input" id="betAmount" value="100" min="10" max="1000">
+            <button onclick="updateBet(100)">💰100</button>
+            <button onclick="updateBet(500)">💰500</button>
+        </div>
+        
+        <div class="controls">
+            <div class="bet-controls">
+                <button class="bet-btn" onclick="placeBet()">BET</button>
+                <button class="bet-btn" onclick="autoBet()">AUTO BET</button>
+            </div>
+            <button class="cashout-btn" onclick="cashOut()">CASH OUT</button>
+            <button class="reset-btn" onclick="resetGame()">RESET GAME</button>
+        </div>
+        
+        <div class="balance" id="balance">Balance: 1000 💰</div>
+        <div class="result" id="result">Place your bet and watch the plane fly!</div>
+    </div>
+
+    <script>
+        // Game variables
+        let balance = 1000;
+        let currentBet = 0;
+        let currentMultiplier = 1.00;
+        let isFlying = false;
+        let isAutoBet = false;
+        let flightInterval;
+        let flightSpeed = 1;
+
+        // DOM elements
+        const multiplierElement = document.getElementById('multiplier');
+        const planeElement = document.getElementById('plane');
+        const balanceElement = document.getElementById('balance');
+        const resultElement = document.getElementById('result');
+        const betAmountInput = document.getElementById('betAmount');
+
+        function updateBet(amount) {
+            betAmountInput.value = amount;
+        }
+
+        function placeBet() {
+            if (isFlying) return;
+            
+            currentBet = parseInt(betAmountInput.value);
+            if (isNaN(currentBet) || currentBet < 10) {
+                showResult("Minimum bet is 10!", "error");
+                return;
+            }
+            
+            if (balance < currentBet) {
+                showResult("Not enough balance!", "error");
+                return;
+            }
+            
+            balance -= currentBet;
+            updateDisplay();
+            startFlight();
+        }
+
+        function autoBet() {
+            isAutoBet = !isAutoBet;
+            if (isAutoBet && !isFlying) {
+                placeBet();
+            }
+        }
+
+        function startFlight() {
+            isFlying = true;
+            currentMultiplier = 1.00;
+            flightSpeed = 1;
+            
+            flightInterval = setInterval(() => {
+                // Increase multiplier
+                currentMultiplier += 0.02 * flightSpeed;
+                flightSpeed += 0.005;
+                
+                // Update display
+                multiplierElement.textContent = currentMultiplier.toFixed(2) + 'x';
+                
+                // Move plane
+                const planeHeight = Math.min(currentMultiplier * 8, 180);
+                planeElement.style.bottom = planeHeight + 'px';
+                
+                // Random crash (increasing probability)
+                const crashProbability = Math.min(0.01 + (currentMultiplier * 0.002), 0.1);
+                if (Math.random() < crashProbability) {
+                    crash();
+                }
+                
+                // Auto cash out at 10x in auto mode
+                if (isAutoBet && currentMultiplier >= 2.0) {
+                    cashOut();
+                }
+            }, 100);
+        }
+
+        function cashOut() {
+            if (!isFlying) return;
+            
+            clearInterval(flightInterval);
+            const winAmount = Math.floor(currentBet * currentMultiplier);
+            balance += winAmount;
+            isFlying = false;
+            
+            showResult(`💰 Cashed out at ${currentMultiplier.toFixed(2)}x! Won: ${winAmount}`, "success");
+            updateDisplay();
+            resetPlane();
+            
+            // Continue auto bet
+            if (isAutoBet) {
+                setTimeout(placeBet, 2000);
+            }
+        }
+
+        function crash() {
+            if (!isFlying) return;
+            
+            clearInterval(flightInterval);
+            isFlying = false;
+            showResult(`💥 Crashed at ${currentMultiplier.toFixed(2)}x! Lost: ${currentBet}`, "error");
+            resetPlane();
+            
+            // Continue auto bet
+            if (isAutoBet) {
+                setTimeout(placeBet, 2000);
+            }
+        }
+
+        function resetPlane() {
+            planeElement.style.bottom = '0px';
+        }
+
+        function resetGame() {
+            balance = 1000;
+            currentBet = 0;
+            currentMultiplier = 1.00;
+            isFlying = false;
+            isAutoBet = false;
+            clearInterval(flightInterval);
+            updateDisplay();
+            showResult("Game reset! Place your bet.", "info");
+            resetPlane();
+        }
+
+        function updateDisplay() {
+            balanceElement.textContent = `Balance: ${balance} 💰`;
+            multiplierElement.textContent = currentMultiplier.toFixed(2) + 'x';
+            betAmountInput.value = currentBet > 0 ? currentBet : 100;
+        }
+
+        function showResult(message, type) {
+            resultElement.textContent = message;
+            resultElement.style.color = 
+                type === "success" ? "#00ff00" : 
+                type === "error" ? "#ff4444" : 
+                "#ffffff";
+        }
+
+        // Touch event handlers for better mobile experience
+        document.addEventListener('touchstart', function() {}, {passive: true});
+        
+        // Initialize game
+        updateDisplay();
+    </script>
+</body>
+</html>
